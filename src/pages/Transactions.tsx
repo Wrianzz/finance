@@ -45,13 +45,15 @@ export default function TransactionsPage() {
 
   const selectedType = watch('type');
 
+  const loadData = async () => {
+    const txData = await db.getTransactions();
+    const catData = await db.getCategories();
+    setTransactions(txData);
+    setCategories(catData);
+  };
+
   useEffect(() => {
-    const loadData = () => {
-      setTransactions(db.getTransactions());
-      setCategories(db.getCategories());
-    };
     loadData();
-    return db.subscribe(loadData);
   }, []);
 
   useEffect(() => {
@@ -73,18 +75,21 @@ export default function TransactionsPage() {
     return matchesSearch && matchesType;
   });
 
-  const onSubmit = (data: TransactionFormValues) => {
-    db.addTransaction({
-      ...data,
-      date: new Date(data.date).toISOString()
-    });
-    setIsAddOpen(false);
-    reset();
+  const onSubmit = async (data: TransactionFormValues) => {
+  // Tambahkan await sebelum memanggil db
+  await db.addTransaction({
+    ...data,
+    date: new Date(data.date).toISOString()
+  });
+  setIsAddOpen(false);
+  reset();
+  loadData(); // <--- WAJIB: Panggil ini agar tabel langsung memuat transaksi baru
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this transaction?')) {
-      db.deleteTransaction(id);
+      await db.deleteTransaction(id); // Tambahkan await
+      loadData(); // <--- WAJIB: Panggil ini agar baris transaksi yang dihapus langsung hilang dari layar
     }
   };
 

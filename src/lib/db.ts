@@ -1,326 +1,283 @@
-import { v4 as uuidv4 } from 'uuid';
+// src/lib/db.ts
+import { ID, Query } from 'appwrite';
+import { databases, APPWRITE_CONFIG, account } from './appwrite';
 import { Transaction, Category, Budget, SavingsGoal, SavingsContribution } from './types';
-import { subDays, subMonths } from 'date-fns';
 
-const STORAGE_KEY = 'finance_data_v1';
-
-interface DatabaseSchema {
-  transactions: Transaction[];
-  categories: Category[];
-  budgets: Budget[];
-  savingsGoals: SavingsGoal[];
-  savingsContributions: SavingsContribution[];
-}
-
-const defaultCategories: Category[] = [
-  // Income
-  { id: 'cat_salary', name: 'Salary', type: 'INCOME', icon: 'Briefcase', color: '#10b981', isDefault: true },
-  { id: 'cat_bonus', name: 'Bonus', type: 'INCOME', icon: 'Gift', color: '#3b82f6', isDefault: true },
-  { id: 'cat_freelance', name: 'Freelance', type: 'INCOME', icon: 'Laptop', color: '#6366f1', isDefault: true },
-  { id: 'cat_gift_inc', name: 'Gift', type: 'INCOME', icon: 'Heart', color: '#ec4899', isDefault: true },
-  { id: 'cat_investment', name: 'Investment', type: 'INCOME', icon: 'TrendingUp', color: '#f59e0b', isDefault: true },
-  // Expenses
-  { id: 'cat_food', name: 'Food', type: 'EXPENSE', icon: 'Utensils', color: '#f43f5e', isDefault: true },
-  { id: 'cat_transport', name: 'Transportation', type: 'EXPENSE', icon: 'Car', color: '#8b5cf6', isDefault: true },
-  { id: 'cat_shopping', name: 'Shopping', type: 'EXPENSE', icon: 'ShoppingBag', color: '#0ea5e9', isDefault: true },
-  { id: 'cat_bills', name: 'Bills', type: 'EXPENSE', icon: 'Receipt', color: '#ef4444', isDefault: true },
-  { id: 'cat_entertainment', name: 'Entertainment', type: 'EXPENSE', icon: 'Film', color: '#d946ef', isDefault: true },
-  { id: 'cat_health', name: 'Health', type: 'EXPENSE', icon: 'Activity', color: '#14b8a6', isDefault: true },
-  { id: 'cat_education', name: 'Education', type: 'EXPENSE', icon: 'Book', color: '#f97316', isDefault: true },
-  { id: 'cat_other', name: 'Other', type: 'EXPENSE', icon: 'MoreHorizontal', color: '#64748b', isDefault: true },
-];
-
-function generateSeedData(): DatabaseSchema {
-  const now = new Date();
-  const transactions: Transaction[] = [];
-  
-  // Create some transactions over the last 3 months
-  for (let i = 0; i < 90; i++) {
-    const date = subDays(now, i).toISOString();
-    
-    // Monthly salary
-    if (i % 30 === 5) {
-      transactions.push({
-        id: uuidv4(),
-        type: 'INCOME',
-        amount: 8000000,
-        description: 'Monthly Salary',
-        categoryId: 'cat_salary',
-        date,
-        createdAt: date,
-      });
-    }
-
-    // Occasional freelance
-    if (i % 45 === 10) {
-      transactions.push({
-        id: uuidv4(),
-        type: 'INCOME',
-        amount: 1500000,
-        description: 'Freelance Project',
-        categoryId: 'cat_freelance',
-        date,
-        createdAt: date,
-      });
-    }
-
-    // Daily expenses
-    transactions.push({
-      id: uuidv4(),
-      type: 'EXPENSE',
-      amount: 25000 + Math.floor(Math.random() * 50000),
-      description: 'Lunch',
-      categoryId: 'cat_food',
-      date,
-      createdAt: date,
-    });
-    
-    // Coffee every few days
-    if (i % 3 === 0) {
-      transactions.push({
-        id: uuidv4(),
-        type: 'EXPENSE',
-        amount: 35000,
-        description: 'Coffee',
-        categoryId: 'cat_food',
-        date,
-        createdAt: date,
-      });
-    }
-
-    // Weekly transport
-    if (i % 7 === 0) {
-      transactions.push({
-        id: uuidv4(),
-        type: 'EXPENSE',
-        amount: 100000 + Math.floor(Math.random() * 50000),
-        description: 'Gasoline',
-        categoryId: 'cat_transport',
-        date,
-        createdAt: date,
-      });
-    }
-
-    // Monthly bills
-    if (i % 30 === 1) {
-      transactions.push({
-        id: uuidv4(),
-        type: 'EXPENSE',
-        amount: 1500000,
-        description: 'Kost',
-        categoryId: 'cat_bills',
-        date,
-        createdAt: date,
-      });
-      transactions.push({
-        id: uuidv4(),
-        type: 'EXPENSE',
-        amount: 350000,
-        description: 'Internet',
-        categoryId: 'cat_bills',
-        date,
-        createdAt: date,
-      });
-      transactions.push({
-        id: uuidv4(),
-        type: 'EXPENSE',
-        amount: 250000,
-        description: 'Electricity',
-        categoryId: 'cat_bills',
-        date,
-        createdAt: date,
-      });
-    }
-  }
-
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-
-  const budgets: Budget[] = [
-    {
-      id: uuidv4(),
-      categoryId: 'cat_food',
-      amount: 2000000,
-      month: currentMonth,
-      year: currentYear,
-      createdAt: now.toISOString()
-    },
-    {
-      id: uuidv4(),
-      categoryId: 'cat_transport',
-      amount: 600000,
-      month: currentMonth,
-      year: currentYear,
-      createdAt: now.toISOString()
-    }
-  ];
-
-  const savingsGoals: SavingsGoal[] = [
-    {
-      id: 'goal_emergency',
-      name: 'Emergency Fund',
-      targetAmount: 15000000,
-      currentAmount: 6000000,
-      createdAt: subMonths(now, 2).toISOString(),
-    },
-    {
-      id: 'goal_laptop',
-      name: 'New Laptop',
-      targetAmount: 25000000,
-      currentAmount: 12000000,
-      createdAt: subMonths(now, 4).toISOString(),
-    }
-  ];
-
-  return {
-    categories: defaultCategories,
-    transactions,
-    budgets,
-    savingsGoals,
-    savingsContributions: []
-  };
-}
-
-class Database {
-  private data: DatabaseSchema;
-
-  constructor() {
-    this.data = this.loadData();
-  }
-
-  private loadData(): DatabaseSchema {
+class DatabaseService {
+  // Helper untuk mendapatkan ID user yang sedang aktif
+  private async getUserId(): Promise<string> {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
+      const user = await account.get();
+      return user.$id;
     } catch (e) {
-      console.error('Failed to load DB from localStorage', e);
-    }
-    const seed = generateSeedData();
-    this.saveData(seed);
-    return seed;
-  }
-
-  private saveData(data: DatabaseSchema) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      this.data = data;
-      window.dispatchEvent(new Event('finance_db_updated'));
-    } catch (e) {
-      console.error('Failed to save DB to localStorage', e);
+      throw new Error('User tidak terautentikasi. Silakan login terlebih dahulu.');
     }
   }
 
-  public subscribe(listener: () => void) {
-    window.addEventListener('finance_db_updated', listener);
-    return () => window.removeEventListener('finance_db_updated', listener);
+  // ==========================================
+  // CATEGORIES
+  // ==========================================
+  async getCategories(): Promise<Category[]> {
+    const userId = await this.getUserId();
+    const response = await databases.listDocuments(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.categories,
+      [Query.equal('userId', userId)]
+    );
+    return response.documents.map(doc => ({
+      id: doc.$id,
+      name: doc.name,
+      type: doc.type,
+      icon: doc.icon,
+      color: doc.color,
+      isDefault: doc.isDefault || false
+    }));
   }
 
-  // Categories
-  getCategories() {
-    return this.data.categories;
-  }
-  
-  addCategory(category: Omit<Category, 'id' | 'isDefault'>) {
-    const newCat = { ...category, id: uuidv4(), isDefault: false };
-    this.saveData({ ...this.data, categories: [...this.data.categories, newCat] });
-    return newCat;
-  }
-
-  updateCategory(id: string, updates: Partial<Category>) {
-    const updated = this.data.categories.map(c => c.id === id ? { ...c, ...updates } : c);
-    this.saveData({ ...this.data, categories: updated });
-  }
-
-  deleteCategory(id: string) {
-    // Cannot delete if used
-    const isUsed = this.data.transactions.some(t => t.categoryId === id);
-    if (isUsed) throw new Error('Category is in use');
-    const updated = this.data.categories.filter(c => c.id !== id);
-    this.saveData({ ...this.data, categories: updated });
-  }
-
-  // Transactions
-  getTransactions() {
-    return this.data.transactions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }
-
-  addTransaction(transaction: Omit<Transaction, 'id' | 'createdAt'>) {
-    const newTx = { ...transaction, id: uuidv4(), createdAt: new Date().toISOString() };
-    this.saveData({ ...this.data, transactions: [newTx, ...this.data.transactions] });
-    return newTx;
-  }
-
-  updateTransaction(id: string, updates: Partial<Transaction>) {
-    const updated = this.data.transactions.map(t => t.id === id ? { ...t, ...updates } : t);
-    this.saveData({ ...this.data, transactions: updated });
-  }
-
-  deleteTransaction(id: string) {
-    const updated = this.data.transactions.filter(t => t.id !== id);
-    this.saveData({ ...this.data, transactions: updated });
-  }
-
-  // Budgets
-  getBudgets() {
-    return this.data.budgets;
-  }
-
-  addBudget(budget: Omit<Budget, 'id' | 'createdAt'>) {
-    const newBudget = { ...budget, id: uuidv4(), createdAt: new Date().toISOString() };
-    this.saveData({ ...this.data, budgets: [...this.data.budgets, newBudget] });
-    return newBudget;
-  }
-
-  updateBudget(id: string, updates: Partial<Budget>) {
-    const updated = this.data.budgets.map(b => b.id === id ? { ...b, ...updates } : b);
-    this.saveData({ ...this.data, budgets: updated });
-  }
-
-  deleteBudget(id: string) {
-    const updated = this.data.budgets.filter(b => b.id !== id);
-    this.saveData({ ...this.data, budgets: updated });
-  }
-
-  // Savings Goals
-  getSavingsGoals() {
-    return this.data.savingsGoals;
-  }
-
-  addSavingsGoal(goal: Omit<SavingsGoal, 'id' | 'currentAmount' | 'createdAt'>) {
-    const newGoal = { ...goal, id: uuidv4(), currentAmount: 0, createdAt: new Date().toISOString() };
-    this.saveData({ ...this.data, savingsGoals: [...this.data.savingsGoals, newGoal] });
-    return newGoal;
-  }
-
-  updateSavingsGoal(id: string, updates: Partial<SavingsGoal>) {
-    const updated = this.data.savingsGoals.map(g => g.id === id ? { ...g, ...updates } : g);
-    this.saveData({ ...this.data, savingsGoals: updated });
-  }
-
-  deleteSavingsGoal(id: string) {
-    const updated = this.data.savingsGoals.filter(g => g.id !== id);
-    this.saveData({ ...this.data, savingsGoals: updated });
-  }
-
-  addSavingsContribution(goalId: string, amount: number, type: 'DEPOSIT' | 'WITHDRAWAL') {
-    const goal = this.data.savingsGoals.find(g => g.id === goalId);
-    if (!goal) throw new Error('Goal not found');
-    
-    const newAmount = type === 'DEPOSIT' ? goal.currentAmount + amount : goal.currentAmount - amount;
-    
-    this.updateSavingsGoal(goalId, { currentAmount: newAmount });
-    
-    const contrib: SavingsContribution = {
-      id: uuidv4(),
-      goalId,
-      amount,
-      type,
-      date: new Date().toISOString()
+  async addCategory(category: Omit<Category, 'id' | 'isDefault'>): Promise<Category> {
+    const userId = await this.getUserId();
+    const doc = await databases.createDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.categories,
+      ID.unique(),
+      { ...category, userId, isDefault: false }
+    );
+    return {
+      id: doc.$id,
+      name: doc.name,
+      type: doc.type,
+      icon: doc.icon,
+      color: doc.color,
+      isDefault: false
     };
-    this.saveData({ ...this.data, savingsContributions: [...this.data.savingsContributions, contrib] });
+  }
+
+  async updateCategory(id: string, updates: Partial<Category>): Promise<void> {
+    await databases.updateDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.categories,
+      id,
+      updates
+    );
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    // Validasi apakah kategori sedang digunakan di transaksi
+    const userId = await this.getUserId();
+    const checkUsage = await databases.listDocuments(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.transactions,
+      [Query.equal('userId', userId), Query.equal('categoryId', id), Query.limit(1)]
+    );
+
+    if (checkUsage.total > 0) {
+      throw new Error('Kategori tidak bisa dihapus karena masih digunakan dalam transaksi.');
+    }
+
+    await databases.deleteDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.categories,
+      id
+    );
+  }
+
+  // ==========================================
+  // TRANSACTIONS
+  // ==========================================
+  async getTransactions(): Promise<Transaction[]> {
+    const userId = await this.getUserId();
+    const response = await databases.listDocuments(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.transactions,
+      [
+        Query.equal('userId', userId),
+        Query.orderDesc('date') // Urutkan berdasarkan tanggal terbaru
+      ]
+    );
+    return response.documents.map(doc => ({
+      id: doc.$id,
+      type: doc.type,
+      amount: doc.amount,
+      description: doc.description,
+      categoryId: doc.categoryId,
+      date: doc.date,
+      notes: doc.notes,
+      createdAt: doc.$createdAt
+    }));
+  }
+
+  async addTransaction(transaction: Omit<Transaction, 'id' | 'createdAt'>): Promise<Transaction> {
+    const userId = await this.getUserId();
+    const doc = await databases.createDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.transactions,
+      ID.unique(),
+      { ...transaction, userId }
+    );
+    return {
+      id: doc.$id,
+      type: doc.type,
+      amount: doc.amount,
+      description: doc.description,
+      categoryId: doc.categoryId,
+      date: doc.date,
+      notes: doc.notes,
+      createdAt: doc.$createdAt
+    };
+  }
+
+  async updateTransaction(id: string, updates: Partial<Transaction>): Promise<void> {
+    await databases.updateDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.transactions,
+      id,
+      updates
+    );
+  }
+
+  async deleteTransaction(id: string): Promise<void> {
+    await databases.deleteDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.transactions,
+      id
+    );
+  }
+
+  // ==========================================
+  // BUDGETS
+  // ==========================================
+  async getBudgets(): Promise<Budget[]> {
+    const userId = await this.getUserId();
+    const response = await databases.listDocuments(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.budgets,
+      [Query.equal('userId', userId)]
+    );
+    return response.documents.map(doc => ({
+      id: doc.$id,
+      categoryId: doc.categoryId,
+      amount: doc.amount,
+      month: doc.month,
+      year: doc.year,
+      createdAt: doc.$createdAt
+    }));
+  }
+
+  async addBudget(budget: Omit<Budget, 'id' | 'createdAt'>): Promise<Budget> {
+    const userId = await this.getUserId();
+    const doc = await databases.createDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.budgets,
+      ID.unique(),
+      { ...budget, userId }
+    );
+    return {
+      id: doc.$id,
+      categoryId: doc.categoryId,
+      amount: doc.amount,
+      month: doc.month,
+      year: doc.year,
+      createdAt: doc.$createdAt
+    };
+  }
+
+  async updateBudget(id: string, updates: Partial<Budget>): Promise<void> {
+    await databases.updateDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.budgets,
+      id,
+      updates
+    );
+  }
+
+  async deleteBudget(id: string): Promise<void> {
+    await databases.deleteDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.budgets,
+      id
+    );
+  }
+
+  // ==========================================
+  // SAVINGS GOALS
+  // ==========================================
+  async getSavingsGoals(): Promise<SavingsGoal[]> {
+    const userId = await this.getUserId();
+    const response = await databases.listDocuments(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.savingsGoals,
+      [Query.equal('userId', userId)]
+    );
+    return response.documents.map(doc => ({
+      id: doc.$id,
+      name: doc.name,
+      targetAmount: doc.targetAmount,
+      currentAmount: doc.currentAmount,
+      targetDate: doc.targetDate,
+      description: doc.description,
+      createdAt: doc.$createdAt
+    }));
+  }
+
+  async addSavingsGoal(goal: Omit<SavingsGoal, 'id' | 'currentAmount' | 'createdAt'>): Promise<SavingsGoal> {
+    const userId = await this.getUserId();
+    const doc = await databases.createDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.savingsGoals,
+      ID.unique(),
+      { ...goal, currentAmount: 0, userId }
+    );
+    return {
+      id: doc.$id,
+      name: doc.name,
+      targetAmount: doc.targetAmount,
+      currentAmount: 0,
+      targetDate: doc.targetDate,
+      description: doc.description,
+      createdAt: doc.$createdAt
+    };
+  }
+
+  async updateSavingsGoal(id: string, updates: Partial<SavingsGoal>): Promise<void> {
+    await databases.updateDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.savingsGoals,
+      id,
+      updates
+    );
+  }
+
+  async deleteSavingsGoal(id: string): Promise<void> {
+    await databases.deleteDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.savingsGoals,
+      id
+    );
+  }
+
+  async addSavingsContribution(goalId: string, amount: number, type: 'DEPOSIT' | 'WITHDRAWAL', currentGoalAmount: number): Promise<void> {
+    const userId = await this.getUserId();
+    
+    // 1. Kalkulasi nilai terbaru tabungan
+    const newAmount = type === 'DEPOSIT' ? currentGoalAmount + amount : currentGoalAmount - amount;
+    
+    // 2. Update dokumen target tabungan
+    await this.updateSavingsGoal(goalId, { currentAmount: newAmount });
+    
+    // 3. Catat kontribusi log ke Appwrite
+    await databases.createDocument(
+      APPWRITE_CONFIG.databaseId,
+      APPWRITE_CONFIG.collections.savingsContributions,
+      ID.unique(),
+      {
+        goalId,
+        amount,
+        type,
+        date: new Date().toISOString(),
+        userId
+      }
+    );
   }
 }
 
-export const db = new Database();
+export const db = new DatabaseService();

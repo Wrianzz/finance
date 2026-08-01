@@ -34,14 +34,18 @@ export default function BudgetsPage() {
     defaultValues: { amount: 0, categoryId: '' }
   });
 
+  const loadData = async () => {
+    // Await datanya dulu
+    const allBudgets = await db.getBudgets();
+    // Baru difilter
+    setBudgets(allBudgets.filter(b => b.month === currentMonth && b.year === currentYear));
+    
+    setCategories(await db.getCategories());
+    setTransactions(await db.getTransactions());
+  };
+
   useEffect(() => {
-    const loadData = () => {
-      setBudgets(db.getBudgets().filter(b => b.month === currentMonth && b.year === currentYear));
-      setCategories(db.getCategories());
-      setTransactions(db.getTransactions());
-    };
     loadData();
-    return db.subscribe(loadData);
   }, [currentMonth, currentYear]);
 
   const onSubmit = (data: BudgetFormValues) => {

@@ -33,15 +33,23 @@ export default function MainLayout() {
   const [balance, setBalance] = useState(0);
 
   useEffect(() => {
-    const updateBalance = () => {
-      const txs = db.getTransactions();
-      const goals = db.getSavingsGoals();
-      setBalance(getAvailableSpendingBalance(txs, goals));
+    const updateBalance = async () => {
+      try {
+        // Gunakan 'await' karena ini memanggil API Appwrite
+        const txs = await db.getTransactions();
+        const goals = await db.getSavingsGoals();
+        
+        // Setelah datanya utuh menjadi array, baru kalkulasi balance
+        setBalance(getAvailableSpendingBalance(txs, goals));
+      } catch (error) {
+        console.error("Gagal mengambil data saldo untuk Layout:", error);
+      }
     };
     
     updateBalance();
-    return db.subscribe(updateBalance);
-  }, []);
+    
+    // db.subscribe dihapus karena sudah tidak relevan di ekosistem cloud
+  }, [location.pathname]);
 
   return (
     <div className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50">
@@ -65,7 +73,7 @@ export default function MainLayout() {
               <div className="bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 p-1.5 rounded-lg">
                 <Wallet className="h-5 w-5" />
               </div>
-              FinanceManager
+              Wrianzz Wallet
             </div>
             <button 
               className="lg:hidden p-2 text-neutral-500"

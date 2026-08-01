@@ -41,38 +41,48 @@ export default function SavingsPage() {
 
   const contribType = watchContrib('type');
 
-  useEffect(() => {
-    const loadData = () => {
-      setGoals(db.getSavingsGoals());
-    };
-    loadData();
-    return db.subscribe(loadData);
-  }, []);
-
-  const onGoalSubmit = (data: GoalFormValues) => {
-    db.addSavingsGoal(data);
-    setIsAddOpen(false);
-    resetGoal();
+  const loadData = async () => {
+    try {
+      const goalData = await db.getSavingsGoals();
+      setGoals(goalData);
+    } catch (error) {
+      console.error("Gagal memuat tabungan:", error);
+    }
   };
 
-  const onContribSubmit = (data: ContributionFormValues) => {
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const onGoalSubmit = async (data: GoalFormValues) => {
+    await db.addSavingsGoal(data); // Tambahkan await
+    setIsAddOpen(false);
+    resetGoal();
+    loadData(); // <--- Refresh tampilan card target tabungan baru
+  };
+  
+  const onContribSubmit = async (data: ContributionFormValues) => {
     if (!activeGoal) return;
     
-    // Validate withdrawal
     if (data.type === 'WITHDRAWAL' && data.amount > activeGoal.currentAmount) {
       alert("Cannot withdraw more than current amount");
       return;
     }
     
-    db.addSavingsContribution(activeGoal.id, data.amount, data.type);
+    // Karena struktur DB baru di Appwrite membutuhkan nominal saldo saat ini untuk kalkulasi,
+    // Kita teruskan data 'activeGoal.currentAmount' ke parameter ke-4
+    await db.addSavingsContribution(activeGoal.id, data.amount, data.type, activeGoal.currentAmount);
+    
     setIsContribOpen(false);
     setActiveGoal(null);
     resetContrib();
+    loadData(); // <--- Refresh isi saldo (progress bar) yang tertera pada card
   };
-
-  const handleDelete = (id: string) => {
+  
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this goal? The allocated funds will be returned to your available balance.')) {
-      db.deleteSavingsGoal(id);
+      await db.deleteSavingsGoal(id); // Tambahkan await
+      loadData(); // <--- Hilangkan card tabungan dari layar
     }
   };
 
