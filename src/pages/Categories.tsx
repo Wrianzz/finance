@@ -28,22 +28,31 @@ export default function CategoriesPage() {
     defaultValues: { type: 'EXPENSE', color: '#3b82f6' }
   });
 
-  useEffect(() => {
-    const loadData = () => setCategories(db.getCategories());
-    loadData();
-    return db.subscribe(loadData);
-  }, []);
-
-  const onSubmit = (data: CategoryFormValues) => {
-    db.addCategory({ ...data, icon: 'Tag' }); // Default icon
-    setIsAddOpen(false);
-    reset();
+  const loadData = async () => {
+    try {
+      const catData = await db.getCategories();
+      setCategories(catData);
+    } catch (error) {
+      console.error("Gagal memuat kategori:", error);
+    }
   };
 
-  const handleDelete = (id: string) => {
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const onSubmit = async (data: CategoryFormValues) => {
+    await db.addCategory({ ...data, icon: 'Tag' }); // Tambahkan await
+    setIsAddOpen(false);
+    reset();
+    loadData(); // <--- Ambil data kategori terbaru dari Appwrite
+  };
+  
+  const handleDelete = async (id: string) => {
     try {
       if (confirm('Are you sure you want to delete this category?')) {
-        db.deleteCategory(id);
+        await db.deleteCategory(id); // Tambahkan await
+        loadData(); // <--- Refresh daftar kategori setelah dihapus
       }
     } catch (e: any) {
       alert(e.message || "Cannot delete category");

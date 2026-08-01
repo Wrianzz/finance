@@ -32,7 +32,7 @@ export default function TransactionsPage() {
   
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<TransactionFormValues>({
+  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
       type: 'EXPENSE',
@@ -44,14 +44,31 @@ export default function TransactionsPage() {
   });
 
   const selectedType = watch('type');
+  const amountValue = watch('amount'); // 2. Tambahkan ini untuk memantau nilai amount
+
+  // 3. Tambahkan fungsi formatRupiah di bawahnya
+  const formatRupiah = (value: string) => {
+    const numberString = value.replace(/[^,\d]/g, '').toString();
+    const split = numberString.split(',');
+    const sisa = split[0].length % 3;
+    let rupiah = split[0].substr(0, sisa);
+    const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+    if (ribuan) {
+      const separator = sisa ? '.' : '';
+      rupiah += separator + ribuan.join('.');
+    }
+    return split[1] !== undefined ? rupiah + ',' + split[1] : rupiah;
+  };
+  const loadData = async () => {
+    const txData = await db.getTransactions();
+    const catData = await db.getCategories();
+    setTransactions(txData);
+    setCategories(catData);
+  };
 
   useEffect(() => {
-    const loadData = () => {
-      setTransactions(db.getTransactions());
-      setCategories(db.getCategories());
-    };
     loadData();
-    return db.subscribe(loadData);
   }, []);
 
   useEffect(() => {
@@ -73,18 +90,21 @@ export default function TransactionsPage() {
     return matchesSearch && matchesType;
   });
 
-  const onSubmit = (data: TransactionFormValues) => {
-    db.addTransaction({
-      ...data,
-      date: new Date(data.date).toISOString()
-    });
-    setIsAddOpen(false);
-    reset();
+  const onSubmit = async (data: TransactionFormValues) => {
+  // Tambahkan await sebelum memanggil db
+  await db.addTransaction({
+    ...data,
+    date: new Date(data.date).toISOString()
+  });
+  setIsAddOpen(false);
+  reset();
+  loadData(); // <--- WAJIB: Panggil ini agar tabel langsung memuat transaksi baru
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this transaction?')) {
-      db.deleteTransaction(id);
+      await db.deleteTransaction(id); // Tambahkan await
+      loadData(); // <--- WAJIB: Panggil ini agar baris transaksi yang dihapus langsung hilang dari layar
     }
   };
 
@@ -209,7 +229,25 @@ export default function TransactionsPage() {
 
           <div className="space-y-2">
             <Label htmlFor="amount">Amount (IDR)</Label>
-            <Input id="amount" type="number" step="1" {...register('amount', { valueAsNumber: true })} />
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-neutral-500 font-medium">Rp</span>
+              </div>
+              <Input 
+                id="amount" 
+                type="text" 
+                className="pl-10 text-right" 
+                value={amountValue ? formatRupiah(amountValue.toString()) : ''}
+                onChange={(e) => {
+                  // Hapus titik sebelum masuk ke state z.number()
+                  const rawValue = e.target.value.replace(/\./g, '');
+                  const num = parseInt(rawValue, 10);
+                  // Simpan sebagai angka murni
+                  setValue('amount', isNaN(num) ? 0 : num, { shouldValidate: true }); 
+                }}
+                placeholder="0"
+              />
+            </div>
             {errors.amount && <p className="text-xs text-red-500">{errors.amount.message}</p>}
           </div>
 
@@ -232,8 +270,13 @@ export default function TransactionsPage() {
 
           <div className="space-y-2">
             <Label htmlFor="date">Date</Label>
-            <Input id="date" type="date" {...register('date')} />
-            {errors.date && <p className="text-xs text-red-500">{errors.date.message}</p>}
+            <Input 
+                id="date" 
+                type="date" 
+                className="w-full [color-scheme:light] cursor-pointer" 
+                {...register('date')} 
+              />
+              {errors.date && <p className="text-xs text-red-500">{errors.date.message}</p>}
           </div>
 
           <div className="space-y-2">

@@ -29,16 +29,28 @@ export default function DashboardPage() {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  useEffect(() => {
-    const loadData = () => {
-      setTransactions(db.getTransactions());
-      setBudgets(db.getBudgets());
-      setSavingsGoals(db.getSavingsGoals());
-      setCategories(db.getCategories());
+useEffect(() => {
+    const loadData = async () => {
+      try {
+        // Ambil data secara bersamaan dari Appwrite
+        const [txData, budgetData, savingsData, catData] = await Promise.all([
+          db.getTransactions(),
+          db.getBudgets(),
+          db.getSavingsGoals(),
+          db.getCategories()
+        ]);
+        
+        // Simpan ke state
+        setTransactions(txData);
+        setBudgets(budgetData);
+        setSavingsGoals(savingsData);
+        setCategories(catData);
+      } catch (error) {
+        console.error("Gagal memuat data Dashboard:", error);
+      }
     };
     
     loadData();
-    return db.subscribe(loadData);
   }, []);
 
   const now = new Date();

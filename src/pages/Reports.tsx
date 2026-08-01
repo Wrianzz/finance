@@ -22,12 +22,15 @@ export default function ReportsPage() {
   const now = new Date();
 
   useEffect(() => {
-    const loadData = () => {
-      setTransactions(db.getTransactions());
-      setCategories(db.getCategories());
+    const loadData = async () => {
+      const txData = await db.getTransactions();
+      const catData = await db.getCategories();
+      
+      setTransactions(txData);
+      setCategories(catData);
     };
+    
     loadData();
-    return db.subscribe(loadData);
   }, []);
 
   const monthsToAnalyze = parseInt(timeRange);

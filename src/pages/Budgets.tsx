@@ -29,19 +29,40 @@ export default function BudgetsPage() {
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<BudgetFormValues>({
+  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<BudgetFormValues>({
     resolver: zodResolver(budgetSchema),
     defaultValues: { amount: 0, categoryId: '' }
   });
 
+  const amountValue = watch('amount'); // (sesuaikan nama field-nya jika di schema memakai 'amount' atau 'limit')
+
+  // 3. Helper formatRupiah
+  const formatRupiah = (value: string) => {
+    const numberString = value.replace(/[^,\d]/g, '').toString();
+    const split = numberString.split(',');
+    const sisa = split[0].length % 3;
+    let rupiah = split[0].substr(0, sisa);
+    const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+    if (ribuan) {
+      const separator = sisa ? '.' : '';
+      rupiah += separator + ribuan.join('.');
+    }
+    return split[1] !== undefined ? rupiah + ',' + split[1] : rupiah;
+  };
+
+  const loadData = async () => {
+    // Await datanya dulu
+    const allBudgets = await db.getBudgets();
+    // Baru difilter
+    setBudgets(allBudgets.filter(b => b.month === currentMonth && b.year === currentYear));
+    
+    setCategories(await db.getCategories());
+    setTransactions(await db.getTransactions());
+  };
+
   useEffect(() => {
-    const loadData = () => {
-      setBudgets(db.getBudgets().filter(b => b.month === currentMonth && b.year === currentYear));
-      setCategories(db.getCategories());
-      setTransactions(db.getTransactions());
-    };
     loadData();
-    return db.subscribe(loadData);
   }, [currentMonth, currentYear]);
 
   const onSubmit = (data: BudgetFormValues) => {
@@ -182,8 +203,24 @@ export default function BudgetsPage() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="amount">Monthly Limit (IDR)</Label>
-            <Input id="amount" type="number" step="1" {...register('amount', { valueAsNumber: true })} />
+            <Label htmlFor="amount">Budget Amount</Label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-neutral-500 font-medium">Rp</span>
+              </div>
+              <Input 
+                id="amount" 
+                type="text" 
+                className="pl-10 text-right" 
+                value={amountValue ? formatRupiah(amountValue.toString()) : ''}
+                onChange={(e) => {
+                  const rawValue = e.target.value.replace(/\./g, '');
+                  const num = parseInt(rawValue, 10);
+                  setValue('amount', isNaN(num) ? 0 : num, { shouldValidate: true });
+                }}
+                placeholder="0"
+              />
+            </div>
             {errors.amount && <p className="text-xs text-red-500">{errors.amount.message}</p>}
           </div>
 
