@@ -30,16 +30,33 @@ export default function SavingsPage() {
   const [activeGoal, setActiveGoal] = useState<SavingsGoal | null>(null);
   const [isContribOpen, setIsContribOpen] = useState(false);
 
-  const { register: regGoal, handleSubmit: handleGoalSubmit, reset: resetGoal, formState: { errors: goalErrors } } = useForm<GoalFormValues>({
+  const { register: regGoal, handleSubmit: handleGoalSubmit, reset: resetGoal, watch: watchGoal, setValue: setGoalValue, formState: { errors: goalErrors } } = useForm<GoalFormValues>({
     resolver: zodResolver(goalSchema)
   });
 
-  const { register: regContrib, handleSubmit: handleContribSubmit, reset: resetContrib, watch: watchContrib, formState: { errors: contribErrors } } = useForm<ContributionFormValues>({
+  const { register: regContrib, handleSubmit: handleContribSubmit, reset: resetContrib, watch: watchContrib, setValue: setContribValue, formState: { errors: contribErrors } } = useForm<ContributionFormValues>({
     resolver: zodResolver(contributionSchema),
     defaultValues: { type: 'DEPOSIT' }
   });
 
   const contribType = watchContrib('type');
+
+  const goalTargetAmount = watchGoal('targetAmount');
+  const contribAmountValue = watchContrib('amount');
+
+  const formatRupiah = (value: string) => {
+    const numberString = value.replace(/[^,\d]/g, '').toString();
+    const split = numberString.split(',');
+    const sisa = split[0].length % 3;
+    let rupiah = split[0].substr(0, sisa);
+    const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+    if (ribuan) {
+      const separator = sisa ? '.' : '';
+      rupiah += separator + ribuan.join('.');
+    }
+    return split[1] !== undefined ? rupiah + ',' + split[1] : rupiah;
+  };
 
   const loadData = async () => {
     try {
@@ -193,7 +210,23 @@ export default function SavingsPage() {
 
           <div className="space-y-2">
             <Label htmlFor="targetAmount">Target Amount (IDR)</Label>
-            <Input id="targetAmount" type="number" step="1" {...regGoal('targetAmount', { valueAsNumber: true })} />
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-neutral-500 font-medium">Rp</span>
+              </div>
+              <Input 
+                id="targetAmount" 
+                type="text" 
+                className="pl-10 text-right"
+                value={goalTargetAmount ? formatRupiah(goalTargetAmount.toString()) : ''}
+                onChange={(e) => {
+                  const rawValue = e.target.value.replace(/\./g, '');
+                  const num = parseInt(rawValue, 10);
+                  setGoalValue('targetAmount', isNaN(num) ? 0 : num, { shouldValidate: true });
+                }}
+                placeholder="0"
+              />
+            </div>
             {goalErrors.targetAmount && <p className="text-xs text-red-500">{goalErrors.targetAmount.message}</p>}
           </div>
 
@@ -213,7 +246,23 @@ export default function SavingsPage() {
           <input type="hidden" {...regContrib('type')} />
           <div className="space-y-2">
             <Label htmlFor="contribAmount">Amount (IDR)</Label>
-            <Input id="contribAmount" type="number" step="1" {...regContrib('amount', { valueAsNumber: true })} />
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <span className="text-neutral-500 font-medium">Rp</span>
+              </div>
+              <Input 
+                id="contribAmount" 
+                type="text" 
+                className="pl-10 text-right"
+                value={contribAmountValue ? formatRupiah(contribAmountValue.toString()) : ''}
+                onChange={(e) => {
+                  const rawValue = e.target.value.replace(/\./g, '');
+                  const num = parseInt(rawValue, 10);
+                  setContribValue('amount', isNaN(num) ? 0 : num, { shouldValidate: true });
+                }}
+                placeholder="0"
+              />
+            </div>
             {contribErrors.amount && <p className="text-xs text-red-500">{contribErrors.amount.message}</p>}
             {contribType === 'WITHDRAWAL' && activeGoal && (
               <p className="text-xs text-neutral-500">Available to withdraw: {formatCurrency(activeGoal.currentAmount)}</p>

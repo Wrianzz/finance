@@ -40,7 +40,13 @@ class DatabaseService {
       APPWRITE_CONFIG.databaseId,
       APPWRITE_CONFIG.collections.categories,
       ID.unique(),
-      { ...category, userId, isDefault: false }
+      { 
+        name: category.name,
+        type: category.type,
+        icon: category.icon,
+        color: category.color,
+        userId: userId 
+      }
     );
     return {
       id: doc.$id,

@@ -24,8 +24,25 @@ export default function App() {
     }
   };
 
+  // 1. Effect untuk cek autentikasi
   useEffect(() => {
     checkAuth();
+  }, []);
+
+  // 2. Effect BARU untuk setup Theme (Light Mode Default)
+  useEffect(() => {
+    // Gunakan 'light' sebagai default jika belum pernah disetting
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    const root = window.document.documentElement;
+
+    root.classList.remove('light', 'dark');
+
+    if (savedTheme === 'system') {
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.classList.add(systemTheme);
+    } else {
+      root.classList.add(savedTheme);
+    }
   }, []);
 
   // Menampilkan state loading sejenak saat mencek session internet

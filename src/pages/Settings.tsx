@@ -27,7 +27,7 @@ export default function Settings() {
       return savedTheme;
     }
 
-    return 'system';
+    return 'light';
   });
 
   /**
