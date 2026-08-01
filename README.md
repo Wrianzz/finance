@@ -1,5 +1,5 @@
 <div align="center">
-<img width="1200" height="475" alt="Banner" src="https://lntedutech.com/wp-content/uploads/2024/04/Personal-Finance-Management-scaled-1.jpg" />
+<img alt="Banner" src="https://lntedutech.com/wp-content/uploads/2024/04/Personal-Finance-Management-scaled-1.jpg" />
 </div>
 
 ## Run Locally
